@@ -43,15 +43,22 @@
       line-height: 1.55;
       font-size: 15px;
       min-height: 100vh;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      overscroll-behavior-x: none;
+      box-sizing: border-box;
     }
 
     button, input, textarea, select {
       font-family: inherit;
       font-size: inherit;
       color: inherit;
+      box-sizing: border-box;
     }
 
     .app-shell {
+      width: 100%;
       max-width: 520px;
       margin: 0 auto;
       min-height: 100vh;
@@ -59,6 +66,8 @@
       flex-direction: column;
       background: var(--bg-base);
       position: relative;
+      overflow-x: hidden;
+      box-sizing: border-box;
     }
 
     /* Header */
@@ -246,6 +255,30 @@
       padding: 12px;
       color: var(--text-primary);
       outline: none;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+
+    input[type="date"].input {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      -webkit-appearance: none;
+    }
+
+    .price-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .price-unit {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .textarea:focus, .input:focus, .select:focus {
@@ -609,6 +642,9 @@
       display: none;
       align-items: flex-end;
       justify-content: center;
+      max-width: 100%;
+      overflow-x: hidden;
+      box-sizing: border-box;
     }
 
     .modal-backdrop.open {
@@ -627,6 +663,8 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      overflow-x: hidden;
+      box-sizing: border-box;
       animation: slideUp 0.2s ease-out;
     }
 
@@ -665,7 +703,38 @@
     .modal-body {
       padding: 16px;
       overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior-x: none;
+      max-width: 100%;
+      box-sizing: border-box;
       flex: 1;
+    }
+
+    .modal-body form,
+    .modal-body > * {
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+
+    .modal-body input,
+    .modal-body select,
+    .modal-body textarea {
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+      font-size: 16px;
+    }
+
+    .star-picker > *,
+    .detail-scale > *,
+    .price-row > *,
+    .chip-group > *,
+    .toggle-row > *,
+    .row-actions > * {
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
     }
 
     .sub-section {
@@ -1442,6 +1511,14 @@
             <select id="recCustomPref" class="select"></select>
           </div>
 
+          <div style="margin-bottom:14px;">
+            <label class="field-label" for="recPrice">価格（任意）</label>
+            <div class="price-row">
+              <input type="number" id="recPrice" class="input" inputmode="numeric" min="0" placeholder="例：880" style="flex:1;" />
+              <span class="price-unit">円</span>
+            </div>
+          </div>
+
           <div id="recRatingWidget" style="margin-bottom:14px;"></div>
 
           <div style="margin-bottom:14px;">
@@ -1523,14 +1600,15 @@
       </div>
       <div class="modal-body">
         <form id="tastingFlightForm">
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
-            <div>
-              <label class="field-label" for="flightDate">日付</label>
-              <input type="date" id="flightDate" class="input" />
-            </div>
-            <div>
-              <label class="field-label" for="flightPrice">合計価格（任意）</label>
-              <input type="text" id="flightPrice" class="input" placeholder="例：1,500円" />
+          <div style="margin-bottom:10px;">
+            <label class="field-label" for="flightDate">日付</label>
+            <input type="date" id="flightDate" class="input" />
+          </div>
+          <div style="margin-bottom:10px;">
+            <label class="field-label" for="flightPrice">合計価格（任意）</label>
+            <div class="price-row">
+              <input type="number" id="flightPrice" class="input" inputmode="numeric" min="0" placeholder="例：1500" style="flex:1;" />
+              <span class="price-unit">円</span>
             </div>
           </div>
           <div style="margin-bottom:10px;">
@@ -3752,29 +3830,14 @@
       };
     }
 
-    function calcAutoRatingFromDetail(detailRating) {
-      if (!detailRating) return 3;
-      const sum = DETAIL_RATING_AXES.reduce((acc, ax) => acc + Number(detailRating[ax.key] || 3), 0);
-      return {
-        avg: sum / DETAIL_RATING_AXES.length,
-        stars: Math.max(1, Math.min(5, Math.round(sum / DETAIL_RATING_AXES.length)))
-      };
-    }
-
     function renderRatingWidget({ containerEl, stateObj, compact = false, onChange }) {
       if (!containerEl || !stateObj) return;
       const mode = stateObj.ratingMode || "detail";
       const isQuick = mode === "quick";
-      const auto = calcAutoRatingFromDetail(stateObj.detailRating);
-      if (mode === "detail") {
-        stateObj.rating = auto.stars;
-      }
 
-      const modeStatusText = mode === "quick"
-        ? "ざっくり☆モード"
-        : mode === "override"
-        ? `手動上書き（詳細平均 ${auto.avg.toFixed(1)}）`
-        : `詳細平均 ${auto.avg.toFixed(1)} → 自動 ★${auto.stars}`;
+      const modeStatusText = isQuick
+        ? "総合☆のみで評価"
+        : "味覚5軸＋総合☆（独立選択）";
 
       containerEl.innerHTML = `
         <div style="background:var(--bg-input); border:1px solid var(--border-subtle); border-radius:10px; padding:${compact ? "8px" : "12px"};">
@@ -3812,7 +3875,7 @@
           ` : ""}
 
           <div>
-            <div style="font-size:11px; color:var(--text-secondary); margin-bottom:4px;">総合 ★評価${!isQuick ? "（自動算出・タップで手動上書き可）" : ""}</div>
+            <div style="font-size:11px; color:var(--text-secondary); margin-bottom:4px;">総合 ★評価（ご自身の好みで1〜5を選択）</div>
             <div class="star-picker">
               ${[1, 2, 3, 4, 5].map(n => `
                 <button type="button" class="star-btn ${stateObj.rating === n ? "active" : ""}" style="${compact ? "min-height:34px; font-size:13px;" : ""}" data-rw-star="${n}">★${n}</button>
@@ -3825,9 +3888,6 @@
       containerEl.querySelectorAll("[data-rw-mode]").forEach(btn => {
         btn.addEventListener("click", () => {
           stateObj.ratingMode = btn.dataset.rwMode;
-          if (stateObj.ratingMode === "detail") {
-            stateObj.rating = calcAutoRatingFromDetail(stateObj.detailRating).stars;
-          }
           renderRatingWidget({ containerEl, stateObj, compact, onChange });
           if (onChange) onChange();
         });
@@ -3837,7 +3897,6 @@
         btn.addEventListener("click", () => {
           stateObj.detailRating[btn.dataset.rwAxis] = Number(btn.dataset.rwVal);
           stateObj.ratingMode = "detail";
-          stateObj.rating = calcAutoRatingFromDetail(stateObj.detailRating).stars;
           renderRatingWidget({ containerEl, stateObj, compact, onChange });
           if (onChange) onChange();
         });
@@ -3859,9 +3918,6 @@
       containerEl.querySelectorAll("[data-rw-star]").forEach(btn => {
         btn.addEventListener("click", () => {
           stateObj.rating = Number(btn.dataset.rwStar);
-          if (stateObj.ratingMode !== "quick") {
-            stateObj.ratingMode = "override";
-          }
           renderRatingWidget({ containerEl, stateObj, compact, onChange });
           if (onChange) onChange();
         });
@@ -4026,6 +4082,7 @@
             </div>
 
             ${rec.shopName ? `<div style="font-size:12px; color:var(--text-secondary); margin-top:8px;">📍 ${escapeHtml(rec.shopName)}</div>` : ""}
+            ${rec.price ? `<div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">💴 ${escapeHtml(rec.price)}</div>` : ""}
             ${formatDetailRatingBadges(rec.detailRating, rec.flavorTags)}
             ${rec.memo ? `<p style="margin:8px 0 0; font-size:14px;">${escapeHtml(rec.memo)}</p>` : ""}
 
@@ -4045,7 +4102,7 @@
                           <span style="color:var(--accent-strong);">${"★".repeat(h.rating || 0)}</span>
                         </div>
                         <div style="font-size:12px; color:var(--text-secondary); margin-top:3px;">
-                          🌡️ ${escapeHtml(h.servingTemp || "")}${h.shopName ? ` ／ 📍 ${escapeHtml(h.shopName)}` : ""}
+                          🌡️ ${escapeHtml(h.servingTemp || "")}${h.shopName ? ` ／ 📍 ${escapeHtml(h.shopName)}` : ""}${h.price ? ` ／ 💴 ${escapeHtml(h.price)}` : ""}
                         </div>
                         ${(h.pairing && h.pairing.length > 0) ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">🥢 ${h.pairing.map(escapeHtml).join("・")}</div>` : ""}
                         ${formatDetailRatingBadges(h.detailRating, h.flavorTags)}
@@ -4713,6 +4770,7 @@
         const extraPairings = (rec.pairing || []).filter(p => !PAIRING_OPTIONS.includes(p));
         state.formPairings = presetPairings;
         document.getElementById("recCustomPairing").value = extraPairings.join("、");
+        document.getElementById("recPrice").value = rec.price ? String(rec.price).replace(/[^0-9]/g, "") : "";
         document.getElementById("recShopName").value = rec.shopName || "";
         document.getElementById("recMemo").value = rec.memo || "";
         document.getElementById("recIsPublic").checked = Boolean(rec.isPublic);
@@ -5052,6 +5110,8 @@
         const detailRating = state.formRatingMode !== "quick" ? { ...state.formDetailRating } : undefined;
         const flavorTags = state.formFlavorTags.length > 0 ? [...state.formFlavorTags] : undefined;
         const ratingMode = state.formRatingMode;
+        const rawPriceVal = document.getElementById("recPrice").value.trim().replace(/[^0-9]/g, "");
+        const priceStr = rawPriceVal ? `${rawPriceVal}円` : "";
 
         const entryData = {
           id: editId || `rec-${Date.now()}`,
@@ -5060,6 +5120,7 @@
           prefecture,
           rating: state.formRating,
           ratingMode,
+          ...(priceStr ? { price: priceStr } : {}),
           servingTemp: state.formTemp,
           pairing,
           shopName: document.getElementById("recShopName").value.trim(),
@@ -5076,6 +5137,7 @@
             const next = { ...r, ...entryData };
             if (!detailRating) delete next.detailRating;
             if (!flavorTags) delete next.flavorTags;
+            if (!priceStr) delete next.price;
             return next;
           });
           showToast("記録を更新しました");
@@ -5088,9 +5150,11 @@
             const fuEntry = {
               id: `fu-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               rating: entryData.rating,
+              ratingMode: entryData.ratingMode,
               servingTemp: entryData.servingTemp,
               pairing: entryData.pairing,
               shopName: entryData.shopName,
+              ...(priceStr ? { price: priceStr } : {}),
               memo: entryData.memo,
               isPublic: entryData.isPublic,
               drankAt: formattedDate,
@@ -6382,7 +6446,8 @@
         const now = new Date();
         const drankAt = `${dateVal} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
         const shopName = document.getElementById("flightShop").value.trim();
-        const flightPrice = document.getElementById("flightPrice").value.trim();
+        const flightPriceRaw = document.getElementById("flightPrice").value.trim().replace(/[^0-9]/g, "");
+        const flightPrice = flightPriceRaw ? `${flightPriceRaw}円` : "";
         const flightMemo = document.getElementById("flightMemo").value.trim();
         const sharedMemoPrefix = [flightMemo, flightPrice ? `合計:${flightPrice}` : ""].filter(Boolean).join(" / ");
 
