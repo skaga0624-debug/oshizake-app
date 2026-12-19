@@ -1235,7 +1235,7 @@
           <p class="section-desc">メニュー写真を撮影・選択してAIで読み取るか、テキスト貼り付け・サンプル読込でおすすめ3本を提案します。</p>
 
           <div class="ocr-box">
-            <input type="file" id="menuImageInput" accept="image/*" capture="environment" multiple style="display:none;" />
+            <input type="file" id="menuImageInput" accept="image/*" multiple style="display:none;" />
             <button type="button" class="btn btn-outline-accent" id="pickMenuImageBtn" style="width:100%;">
               📷 メニューを撮影・画像から読込（複数枚可）
             </button>
@@ -1520,7 +1520,7 @@
                 <span class="badge" id="recSakeMatchBadge"></span>
               </div>
               <button type="button" class="btn btn-outline-accent btn-sm" id="recLabelOcrBtn" style="min-height:32px; padding:4px 10px; font-size:12px;">📷 ラベル写真から読込</button>
-              <input type="file" id="recLabelImageInput" accept="image/*" capture="environment" style="display:none;" />
+              <input type="file" id="recLabelImageInput" accept="image/*" style="display:none;" />
             </div>
             <div id="recLabelOcrStatus" class="ocr-status" style="margin-top:0; margin-bottom:8px;"></div>
             <div class="ac-wrap">
@@ -2621,6 +2621,7 @@
       KANPAI: "oshizake_kanpai_v1",
       WISHLIST: "oshizake_wishlist_v1",
       SIGHTINGS: "oshizake_sightings_v1",
+      CUSTOM_MASTER: "oshizake_custom_master",
       GEMINI_KEY: "oshizake_gemini_key"
     };
 
@@ -2679,6 +2680,18 @@
       },
       saveSightings(list) {
         localStorage.setItem(STORAGE_KEYS.SIGHTINGS, JSON.stringify(list));
+      },
+      getCustomMaster() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_MASTER);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      },
+      saveCustomMaster(list) {
+        localStorage.setItem(STORAGE_KEYS.CUSTOM_MASTER, JSON.stringify(list));
       },
       getGeminiKey() {
         try {
@@ -2746,6 +2759,7 @@
       likes: StorageService.getLikes(),
       wishlist: StorageService.getWishlist(),
       sightings: StorageService.getSightings(),
+      customMaster: StorageService.getCustomMaster(),
       formSakeId: "",
       formSakeName: "",
       formPrefecture: "東京都",
@@ -2819,6 +2833,40 @@
 
     function getSakeById(id) {
       return SAKE_MASTER.find(s => s.id === id) || null;
+    }
+
+    function getAllSakeMasterCandidates() {
+      return [...SAKE_MASTER, ...(state.customMaster || [])];
+    }
+
+    function getAnyMasterSakeById(id) {
+      return SAKE_MASTER.find(s => s.id === id) || (state.customMaster || []).find(s => s.id === id) || null;
+    }
+
+    function registerCustomSakeIfNew({ name, brewery = "", prefecture = "", grade = "" }) {
+      const trimmedName = String(name || "").trim();
+      if (!trimmedName) return null;
+      const normTarget = normalizeSakeBase(trimmedName);
+      if (!normTarget) return null;
+
+      const existsInMaster = SAKE_MASTER.some(s => normalizeSakeBase(s.name) === normTarget);
+      if (existsInMaster) return null;
+
+      const existingCustom = (state.customMaster || []).find(s => normalizeSakeBase(s.name) === normTarget);
+      if (existingCustom) return existingCustom;
+
+      const newEntry = {
+        id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: trimmedName,
+        brewery: String(brewery || "").trim(),
+        prefecture: String(prefecture || "").trim(),
+        grade: String(grade || "").trim(),
+        source: "custom",
+        createdAt: new Date().toISOString()
+      };
+      state.customMaster = [newEntry, ...(state.customMaster || [])];
+      StorageService.saveCustomMaster(state.customMaster);
+      return newEntry;
     }
 
     function getConqueredPrefMap() {
@@ -3786,17 +3834,18 @@
     }
 
     function searchSakeMasterForAutocomplete(query, limit = 10) {
+      const allCandidates = getAllSakeMasterCandidates();
       const qRaw = String(query || "").trim();
-      if (!qRaw) return SAKE_MASTER.slice(0, limit);
+      if (!qRaw) return allCandidates.slice(0, limit);
       const qNorm = normalizeSakeBase(qRaw);
       const qLower = qRaw.toLowerCase();
 
       const scored = [];
-      for (const s of SAKE_MASTER) {
-        const nameNorm = normalizeSakeBase(s.name);
-        const brewNorm = normalizeSakeBase(s.brewery);
-        const prefNorm = normalizeSakeBase(s.prefecture);
-        const combinedLower = `${s.name} ${s.brewery} ${s.prefecture}`.toLowerCase();
+      for (const s of allCandidates) {
+        const nameNorm = normalizeSakeBase(s.name || "");
+        const brewNorm = normalizeSakeBase(s.brewery || "");
+        const prefNorm = normalizeSakeBase(s.prefecture || "");
+        const combinedLower = `${s.name || ""} ${s.brewery || ""} ${s.prefecture || ""}`.toLowerCase();
 
         let score = 0;
         if (nameNorm === qNorm) score = 100;
@@ -3820,19 +3869,26 @@
         if (hits.length === 0) {
           dropdownEl.innerHTML = `<div style="padding:8px 12px; font-size:12px; color:var(--text-muted);">マスターに一致なし（そのまま自由入力で保存できます）</div>`;
         } else {
-          dropdownEl.innerHTML = hits.map(s => `
-            <button type="button" class="ac-item" data-ac-sake-id="${s.id}">
-              <div style="font-weight:700; font-size:13px;">${escapeHtml(s.name)}</div>
-              <div style="font-size:11px; color:var(--text-muted);">${escapeHtml(s.prefecture)} ｜ ${escapeHtml(s.brewery)} ｜ ${escapeHtml(s.grade)}</div>
-            </button>
-          `).join("");
+          dropdownEl.innerHTML = hits.map(s => {
+            const isCustom = s.source === "custom";
+            const metaText = [s.prefecture, s.brewery, s.grade].filter(Boolean).join(" ｜ ") || (isCustom ? "自分登録銘柄" : "");
+            return `
+              <button type="button" class="ac-item" data-ac-sake-id="${escapeHtml(s.id)}">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                  <span style="font-weight:700; font-size:13px;">${escapeHtml(s.name)}</span>
+                  ${isCustom ? `<span class="badge" style="font-size:10px; padding:1px 6px; background:var(--accent-bg); color:var(--accent-strong); border-color:var(--border-accent); flex-shrink:0;">自分登録</span>` : ""}
+                </div>
+                ${metaText ? `<div style="font-size:11px; color:var(--text-muted);">${escapeHtml(metaText)}</div>` : ""}
+              </button>
+            `;
+          }).join("");
         }
         dropdownEl.classList.add("open");
 
         dropdownEl.querySelectorAll("[data-ac-sake-id]").forEach(btn => {
           btn.addEventListener("mousedown", e => {
             e.preventDefault();
-            const sake = getSakeById(btn.dataset.acSakeId);
+            const sake = getAnyMasterSakeById(btn.dataset.acSakeId);
             if (!sake) return;
             dropdownEl.classList.remove("open");
             if (onSelect) onSelect(sake);
@@ -4838,11 +4894,11 @@
         dropdownEl,
         disabled: isLocked,
         onSelect: sake => {
-          state.formSakeId = sake.id;
+          state.formSakeId = sake.source === "custom" ? "" : sake.id;
           state.formSakeName = sake.name;
-          state.formPrefecture = sake.prefecture;
+          state.formPrefecture = sake.prefecture || "東京都";
           searchInput.value = sake.name;
-          prefSelect.value = sake.prefecture;
+          prefSelect.value = state.formPrefecture;
           updateRecSakeUi();
         },
         onInput: val => {
@@ -5197,6 +5253,10 @@
             StorageService.saveWishlist(state.wishlist);
             state.dbTab = "records";
           }
+        }
+
+        if (!sakeId) {
+          registerCustomSakeIfNew({ name, prefecture });
         }
 
         StorageService.saveRecords(state.records);
@@ -5956,6 +6016,9 @@
           }
 
           const { addedCount, skippedDupes } = mergeOcrCandidates(allValidItems);
+          state.ocrCandidates
+            .filter(c => c.selected && !c.matchedSake)
+            .forEach(c => registerCustomSakeIfNew({ name: c.name, prefecture: c.prefecture, grade: c.grade }));
           renderOcrCandidates();
           syncMenuInputFromOcr();
 
@@ -6076,8 +6139,11 @@
         .filter(id => typeof id === "string");
       const sightings = optionalArrayCheck(parsed.sightings, "sightings")
         .filter(s => s && typeof s === "object" && typeof s.id === "string" && typeof s.sakeId === "string" && typeof s.shopName === "string");
+      const customMaster = optionalArrayCheck(parsed.customMaster, "customMaster")
+        .filter(c => c && typeof c === "object" && typeof c.id === "string" && typeof c.name === "string" && c.name.trim())
+        .map(c => ({ ...c, source: "custom" }));
 
-      return { records: validRecords, wishlist, follows, kanpai, sightings };
+      return { records: validRecords, wishlist, follows, kanpai, sightings, customMaster };
     }
 
     function initBackupHandlers() {
@@ -6108,7 +6174,8 @@
           wishlist: state.wishlist,
           follows: state.follows,
           kanpai: state.likes,
-          sightings: state.sightings
+          sightings: state.sightings,
+          customMaster: state.customMaster
         };
         const json = JSON.stringify(payload, null, 2);
         const blob = new Blob([json], { type: "application/json" });
@@ -6150,6 +6217,7 @@
               飲んだ記録 <strong>${sanitized.records.length}件</strong> ／
               飲みたい <strong>${sanitized.wishlist.length}件</strong> ／
               目撃・価格 <strong>${sanitized.sightings.length}件</strong> ／
+              カスタム銘柄 <strong>${sanitized.customMaster.length}件</strong> ／
               フォロー <strong>${sanitized.follows.length}件</strong><br>
               <span style="font-size:12px; color:var(--text-muted);">既存データへの復元方法を選んでください。</span>
             `;
@@ -6179,7 +6247,8 @@
           state.follows = data.follows;
           state.likes = data.kanpai;
           state.sightings = data.sightings;
-          addedCount = data.records.length + data.wishlist.length + data.sightings.length;
+          state.customMaster = data.customMaster || [];
+          addedCount = data.records.length + data.wishlist.length + data.sightings.length + state.customMaster.length;
         } else {
           // merge（ID / 銘柄基準で重複スキップ）
           const recIds = new Set(state.records.map(r => r.id));
@@ -6214,6 +6283,18 @@
 
           state.follows = Array.from(new Set([...state.follows, ...data.follows]));
           state.likes = Array.from(new Set([...state.likes, ...data.kanpai]));
+
+          const customIds = new Set(state.customMaster.map(c => c.id));
+          const customNorms = new Set(state.customMaster.map(c => normalizeSakeBase(c.name)));
+          for (const c of (data.customMaster || [])) {
+            const cNorm = normalizeSakeBase(c?.name || "");
+            if (!c || customIds.has(c.id) || (cNorm && customNorms.has(cNorm))) { skippedCount++; continue; }
+            if (SAKE_MASTER.some(s => normalizeSakeBase(s.name) === cNorm)) { skippedCount++; continue; }
+            customIds.add(c.id);
+            if (cNorm) customNorms.add(cNorm);
+            state.customMaster.push({ ...c, source: "custom" });
+            addedCount++;
+          }
         }
 
         StorageService.saveRecords(state.records);
@@ -6221,6 +6302,7 @@
         StorageService.saveFollows(state.follows);
         StorageService.saveLikes(state.likes);
         StorageService.saveSightings(state.sightings);
+        StorageService.saveCustomMaster(state.customMaster);
 
         state.pendingImportData = null;
         confirmBox.style.display = "none";
@@ -6285,7 +6367,7 @@
             </div>
             <div style="display:flex; gap:6px;">
               <button type="button" class="btn btn-outline-accent btn-sm" style="min-height:28px; padding:2px 8px; font-size:11px;" data-flight-label-btn="${row.id}">📷 写真から読込</button>
-              <input type="file" accept="image/*" capture="environment" style="display:none;" data-flight-label-input="${row.id}" />
+              <input type="file" accept="image/*" style="display:none;" data-flight-label-input="${row.id}" />
               ${state.flightRows.length > 2 ? `<button type="button" class="btn btn-danger btn-sm" style="min-height:28px; padding:2px 8px; font-size:11px;" data-remove-flight-row="${row.id}">削除</button>` : ""}
             </div>
           </div>
@@ -6325,9 +6407,9 @@
           inputEl: inp,
           dropdownEl: dd,
           onSelect: sake => {
-            row.sakeId = sake.id;
+            row.sakeId = sake.source === "custom" ? "" : sake.id;
             row.nameInput = sake.name;
-            row.prefecture = sake.prefecture;
+            row.prefecture = sake.prefecture || "東京都";
             renderFlightRows();
           },
           onInput: val => {
@@ -6441,6 +6523,12 @@
                 const matchedPref = ALL_PREFECTURES.find(p => p.includes(prefecture) || prefecture.includes(p.replace(/[都道府県]$/, "")));
                 if (matchedPref) row.prefecture = matchedPref;
               }
+              registerCustomSakeIfNew({
+                name: row.nameInput,
+                brewery: String(extracted?.brewery || "").trim(),
+                prefecture: row.prefecture,
+                grade
+              });
               row.ocrType = "success";
               row.ocrMessage = `✅ 「${row.nameInput}」を入力しました`;
             }
@@ -6499,6 +6587,9 @@
         let wishConsumed = 0;
 
         for (const ent of entries) {
+          if (!ent.sakeId) {
+            registerCustomSakeIfNew({ name: ent.name, prefecture: ent.prefecture });
+          }
           const combinedMemo = [sharedMemoPrefix, ent.row.memo.trim()].filter(Boolean).join(" — ");
           const existingParent = state.records.find(r => (ent.sakeId && r.sakeId === ent.sakeId) || r.name === ent.name);
 
