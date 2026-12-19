@@ -603,7 +603,7 @@
       backdrop-filter: blur(12px);
       border-top: 1px solid var(--border-subtle);
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       z-index: 30;
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
@@ -1349,8 +1349,8 @@
         </div>
       </section>
 
-      <!-- 2. タイムライン（SNS体験） -->
-      <section id="view-timeline" class="view">
+      <!-- 2. タイムライン（SNS体験・一時非表示） -->
+      <section id="view-timeline" class="view" style="display:none;">
         <div class="section-title">
           <span>みんなの推し酒タイムライン</span>
         </div>
@@ -1446,7 +1446,7 @@
         <span class="nav-icon">🍶</span>
         <span>探す</span>
       </button>
-      <button type="button" class="nav-btn" data-tab="timeline">
+      <button type="button" class="nav-btn" data-tab="timeline" style="display:none;" aria-hidden="true">
         <span class="nav-icon">💬</span>
         <span>タイムライン</span>
       </button>
@@ -1542,7 +1542,7 @@
             <textarea id="recMemo" class="textarea" style="min-height:80px;" placeholder="香りや余韻、料理との相性など"></textarea>
           </div>
 
-          <div style="margin-bottom:18px;">
+          <div style="display:none; margin-bottom:18px;">
             <label class="toggle-row" for="recIsPublic">
               <div>
                 <div style="font-weight:700; font-size:14px;">タイムラインに公開する</div>
