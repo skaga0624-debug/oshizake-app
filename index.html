@@ -1300,6 +1300,29 @@
                   <button type="button" class="btn btn-danger btn-sm" id="deleteApiKeyBtn">削除</button>
                 </div>
                 <p style="margin:6px 0 0; font-size:11px; color:var(--text-muted);">※APIキーはお使いのブラウザ（localStorage）のみに保存されます。</p>
+                <details class="api-details" id="apiKeyHowToDetails" style="margin-top:10px; background:var(--bg-surface);">
+                  <summary style="font-size:12px; color:var(--accent);">
+                    <span>📘 Gemini APIキーの取得方法（無料・約3分）</span>
+                    <span style="font-size:11px; color:var(--text-muted);">開く/閉じる ▾</span>
+                  </summary>
+                  <div style="margin-top:8px; font-size:12px; color:var(--text-secondary); line-height:1.6; overflow-wrap:anywhere;">
+                    <p style="margin:0 0 8px;">写真から自動で銘柄を読み込む（OCR）場合のみ必要です。未設定でも手動入力・検索・記録・グラフなど他の機能はすべて無料で使えます。</p>
+                    <ol style="margin:0 0 8px; padding-left:18px;">
+                      <li style="margin-bottom:4px;">
+                        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--accent-strong); text-decoration:underline; font-weight:700;">Google AI Studio（APIキー管理）</a> を開き、Googleアカウントでログインする。
+                      </li>
+                      <li style="margin-bottom:4px;">
+                        <strong>「APIキーを作成（Create API key）」</strong> をタップし、プロジェクトを作成・選択する。
+                      </li>
+                      <li>
+                        表示されたキーをコピーし、上の入力欄に貼り付けて「保存する」を押す。
+                      </li>
+                    </ol>
+                    <p style="margin:0; padding:8px; border-radius:8px; background:var(--bg-input); border:1px solid var(--border-subtle); font-size:11px; color:var(--text-muted);">
+                      ⚠️ 注意：APIキーはこの端末のブラウザ内（localStorage）にのみ保存され、外部やJSONバックアップには含まれません。パスワードと同様、他人に教えたりSNSに貼ったりしないでください。
+                    </p>
+                  </div>
+                </details>
               </div>
             </details>
           </div>
